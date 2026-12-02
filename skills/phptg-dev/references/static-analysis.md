@@ -1,0 +1,75 @@
+# Static Analysis
+
+## Composer
+
+- `phpstan/phpstan`, `phpstan/phpstan-phpunit` and `shipmonk/dead-code-detector` in the root `require-dev`;
+  configuration in `phpstan.dist.neon`
+- `phpstan.dist.neon` includes `vendor/phpstan/phpstan/conf/bleedingEdge.neon`, the `extension.neon` and `rules.neon`
+  of `phpstan-phpunit`, and `vendor/shipmonk/dead-code-detector/rules.neon`; the level is `max`
+- The root `composer.json` has the `phpstan` script (`phpstan`)
+
+## CI: static.yml
+
+Runs PHPStan and turns its report into pull request annotations.
+Common workflow rules are in `ci.md`.
+
+- The matrix must include all PHP versions supported by the package, see `ci.md`
+
+```yaml
+name: static analysis
+
+on:
+  push:
+    branches: [ 'master' ]
+    paths: &paths
+      - 'src/**'
+      - 'tests/**'
+      - 'phpstan.dist.neon'
+      - 'composer.json'
+      - '.github/workflows/static.yml'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phpstan:
+    name: PHP ${{ matrix.php }}-${{ matrix.os }}
+
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      matrix:
+        os:
+          - ubuntu-latest
+        php:
+          - "8.2"
+          - "8.3"
+          - "8.4"
+          - "8.5"
+          - "8.6"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install PHP with extensions
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2, cs2pr
+          coverage: none
+
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+
+      - name: Static analysis
+        run: vendor/bin/phpstan analyse --error-format=checkstyle --no-progress | cs2pr --graceful-warnings --colorize
+```

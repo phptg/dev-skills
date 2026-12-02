@@ -1,11 +1,18 @@
 ---
 name: phptg-dev
-description: Development conventions and workflows for PHPTG packages. Use when developing, reviewing, testing, or maintaining PHPTG projects.
+description: Development conventions and workflows for PHPTG packages. Use when developing, reviewing, testing, configuring CI for, or maintaining PHPTG projects.
 ---
 
 # PHPTG Development
 
-## Changelog
+Read each reference once, before the first change in its area:
 
-Read `references/changelog.md` once, before the first change to `CHANGELOG.md`, production code,
-or `composer.json`.
+- `references/code-style.md` — code
+- `references/tests.md` — tests
+- `references/static-analysis.md` — static analysis
+- `references/mutation.md` — mutation testing
+- `references/composer-dependency-analyser.md` — dependency analysis
+- `references/bamarni-bin-plugin.md` — `bamarni/composer-bin-plugin`: dev tools in `tools/<name>/` namespaces
+- `references/ci.md` — CI: workflows, Dependabot, zizmor
+- `references/makefile.md` — `Makefile`
+- `references/changelog.md` — changelog, production code and `composer.json`

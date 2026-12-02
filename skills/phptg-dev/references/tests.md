@@ -1,0 +1,86 @@
+# Tests
+
+## Composer
+
+- `phpunit/phpunit` in the root `require-dev`; configuration in `phpunit.xml.dist`
+
+## CI: build.yml
+
+Runs PHPUnit on Ubuntu and Windows, with the lowest and the newest allowed dependency versions, and uploads coverage
+to Coveralls.
+Common workflow rules are in `ci.md`.
+
+- The matrix must include all PHP versions supported by the package, see `ci.md`
+
+```yaml
+name: build
+
+on:
+  push:
+    branches: [ 'master' ]
+    paths: &paths
+      - 'src/**'
+      - 'tests/**'
+      - 'phpunit.xml.dist'
+      - 'composer.json'
+      - '.github/workflows/build.yml'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: PHP ${{ matrix.php }}-${{ matrix.os }}${{ matrix.prefer-lowest && '-lowest' || '' }}
+
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+        php:
+          - "8.2"
+          - "8.3"
+          - "8.4"
+          - "8.5"
+          - "8.6"
+        prefer-lowest:
+          - true
+          - false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install PHP with extensions
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        env:
+          update: true
+        with:
+          php-version: ${{ matrix.php }}
+          ini-values: date.timezone='UTC'
+          coverage: xdebug
+
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+        with:
+          composer-options: ${{ matrix.prefer-lowest && '--prefer-lowest' || '' }}
+
+      - name: Run tests with PHPUnit
+        run: vendor/bin/phpunit --colors=always --coverage-clover=coverage.xml
+
+      - name: Upload coverage to Coveralls
+        if: matrix.os == 'ubuntu-latest' && !matrix.prefer-lowest # one upload per PHP version is enough
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
+        with:
+          file: ./coverage.xml
+```

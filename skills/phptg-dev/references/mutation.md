@@ -1,0 +1,78 @@
+# Mutation Testing
+
+## Composer
+
+- `infection/infection` in `tools/infection/composer.json`, a bin namespace of `bamarni/composer-bin-plugin`
+  (see `bamarni-bin-plugin.md`); configuration in `infection.json.dist`
+- `tools/infection/composer.json` also allows the `infection/extension-installer` plugin
+- The root `composer.json` has the `infection` script (`infection --threads=max`)
+
+## CI: mutation.yml
+
+Runs Infection.
+Common workflow rules are in `ci.md`.
+
+- The matrix must include the newest PHP version supported by the package only, see `ci.md`
+
+```yaml
+name: mutation test
+
+on:
+  push:
+    branches: [ 'master' ]
+    paths: &paths
+      - 'src/**'
+      - 'tests/**'
+      - 'phpunit.xml.dist'
+      - 'infection.json.dist'
+      - 'tools/infection/composer.json'
+      - 'composer.json'
+      - '.github/workflows/mutation.yml'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    name: PHP ${{ matrix.php }}-${{ matrix.os }}
+
+    runs-on: ${{ matrix.os }}
+
+    environment:
+      name: ${{ github.event_name == 'push' && 'Mutation testing' || '' }}
+      deployment: false
+
+    strategy:
+      matrix:
+        os:
+          - ubuntu-latest
+        php:
+          - "8.6"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install PHP with extensions
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          ini-values: memory_limit=-1
+          coverage: xdebug
+
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+
+      - name: Run infection
+        run: vendor/bin/infection --threads=max --ignore-msi-with-no-mutations
+        env:
+          STRYKER_DASHBOARD_API_KEY: ${{ github.event_name == 'push' && secrets.STRYKER_DASHBOARD_API_KEY || '' }}
+```
